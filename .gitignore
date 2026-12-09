@@ -30,3 +30,6 @@ prisma/migrations/*_local/
 playwright-report/
 test-results/
 .next-server.log
+.vercel
+
+.vercel
