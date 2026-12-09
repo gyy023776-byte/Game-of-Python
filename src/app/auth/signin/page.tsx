@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { getProviders, signIn } from "next-auth/react";
 import { ArrowRight, Chrome, Lock, Mail, User as UserIcon } from "lucide-react";
 
 export default function SignInPage() {
@@ -14,6 +14,15 @@ export default function SignInPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasGoogle, setHasGoogle] = useState(false);
+
+  useEffect(() => {
+    getProviders()
+      .then((providers) => {
+        setHasGoogle(Boolean(providers?.google));
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,14 +211,16 @@ export default function SignInPage() {
         </div>
 
         <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={() => signIn("google", { callbackUrl: "/topics" })}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
-          >
-            <Chrome className="h-4 w-4" aria-hidden="true" />
-            Continue with Google
-          </button>
+          {hasGoogle && (
+            <button
+              type="button"
+              onClick={() => signIn("google", { callbackUrl: "/topics" })}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              <Chrome className="h-4 w-4" aria-hidden="true" />
+              Continue with Google
+            </button>
+          )}
 
           <Link
             href="/topics"
