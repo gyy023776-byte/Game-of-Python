@@ -1,0 +1,347 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  EDITOR
+  ADMIN
+}
+
+enum ExperienceLevel {
+  NONE
+  SOME
+  EXPERIENCED
+}
+
+enum TopicStatus {
+  LOCKED
+  UNLOCKED
+  IN_PROGRESS
+  COMPLETED
+  MASTERED
+}
+
+enum GameType {
+  DRAG_DROP
+  FILL_BLANK
+  BUG_HUNTER
+  OUTPUT_PREDICTOR
+  CODE_CHALLENGE
+  MINI_ADVENTURE
+}
+
+enum FeedbackType {
+  BUG
+  CONFUSING_EXPLANATION
+  SUGGESTION
+  WRONG_ANSWER
+  OTHER
+}
+
+enum FeedbackStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+}
+
+enum FeedbackPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id                  String           @id @default(cuid())
+  name                String?
+  email               String?          @unique
+  emailVerified       DateTime?
+  image               String?
+  passwordHash        String?
+  role                Role             @default(STUDENT)
+  xp                  Int              @default(0)
+  level               Int              @default(1)
+  currentStreak       Int              @default(0)
+  longestStreak       Int              @default(0)
+  lastActiveAt        DateTime?
+  experienceLevel     ExperienceLevel?
+  onboardingCompleted Boolean          @default(false)
+  soundEnabled        Boolean          @default(true)
+  preferredLocale     String           @default("en")
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  progress      Progress[]
+  attempts      GameAttempt[]
+  badges        UserBadge[]
+  videoWatches  VideoWatch[]
+  feedbacks     Feedback[]
+  feedbackReplies FeedbackReply[]
+  notifications Notification[]
+  streakLogs    StreakLog[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Topic {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  title        String
+  world        String
+  worldOrder   Int
+  order        Int
+  description  String
+  isDifficult  Boolean  @default(false)
+  estimatedMin Int      @default(10)
+  xpReward     Int      @default(50)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  lessons   Lesson[]
+  progress  Progress[]
+  video     Video?
+  feedbacks Feedback[]
+
+  @@index([worldOrder, order])
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  topicId     String
+  title       String
+  explanation String   @db.Text
+  order       Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topic  Topic   @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  levels Level[]
+
+  @@unique([topicId, order])
+}
+
+model Level {
+  id           String   @id @default(cuid())
+  lessonId     String
+  levelNumber  Int
+  title        String
+  prompt       String   @db.Text
+  gameType     GameType
+  difficulty   Int      @default(1)
+  starterCode  String?  @db.Text
+  solutionCode String?  @db.Text
+  config       Json
+  hints        Json
+  xpReward     Int      @default(15)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  lesson   Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  attempts GameAttempt[]
+
+  @@unique([lessonId, levelNumber])
+}
+
+model Progress {
+  id             String      @id @default(cuid())
+  userId         String
+  topicId        String
+  status         TopicStatus @default(LOCKED)
+  percent        Int         @default(0)
+  currentLevel   Int         @default(1)
+  xpEarned       Int         @default(0)
+  timeSpentSec   Int         @default(0)
+  attemptsCount  Int         @default(0)
+  correctCount   Int         @default(0)
+  completedAt    DateTime?
+  masteredAt     DateTime?
+  lastAccessedAt DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+  @@index([userId, status])
+}
+
+model GameAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  levelId       String
+  submittedCode String?  @db.Text
+  passed        Boolean
+  hintsUsed     Int      @default(0)
+  xpAwarded     Int      @default(0)
+  durationSec   Int      @default(0)
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level Level @relation(fields: [levelId], references: [id], onDelete: Cascade)
+
+  @@index([userId, levelId])
+  @@index([createdAt])
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String
+  icon        String
+  criteria    Json
+  createdAt   DateTime @default(now())
+
+  users UserBadge[]
+}
+
+model UserBadge {
+  id        String   @id @default(cuid())
+  userId    String
+  badgeId   String
+  awardedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+}
+
+model Video {
+  id          String   @id @default(cuid())
+  topicId     String   @unique
+  title       String
+  provider    String   @default("youtube")
+  embedUrl    String
+  durationSec Int      @default(180)
+  captionsUrl String?
+  transcript  String   @db.Text
+  script      Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topic   Topic        @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  watches VideoWatch[]
+}
+
+model VideoWatch {
+  id           String    @id @default(cuid())
+  userId       String
+  videoId      String
+  watched      Boolean   @default(false)
+  skipped      Boolean   @default(false)
+  watchedSec   Int       @default(0)
+  completedAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+}
+
+model Feedback {
+  id            String           @id @default(cuid())
+  userId        String?
+  guestEmail    String?
+  topicId       String?
+  levelNumber   Int?
+  type          FeedbackType
+  status        FeedbackStatus   @default(OPEN)
+  priority      FeedbackPriority @default(MEDIUM)
+  message       String           @db.Text
+  screenshotUrl String?
+  userCode      String?          @db.Text
+  browserInfo   String?
+  internalNotes String?          @db.Text
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user    User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  topic   Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  replies FeedbackReply[]
+
+  @@index([status, type])
+  @@index([topicId])
+}
+
+model FeedbackReply {
+  id         String   @id @default(cuid())
+  feedbackId String
+  authorId   String
+  message    String   @db.Text
+  createdAt  DateTime @default(now())
+
+  feedback Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model StreakLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  xpEarned  Int      @default(0)
+  lessons   Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
