@@ -29,3 +29,4 @@ prisma/migrations/*_local/
 *.tsbuildinfo
 playwright-report/
 test-results/
+.next-server.log
