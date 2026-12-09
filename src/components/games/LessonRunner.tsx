@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,6 +14,12 @@ import {
 import { SampleLevelSpec } from "@/lib/sample-lessons";
 import { useProgress } from "@/components/providers/ProgressProvider";
 import { celebrateSuccess, playTryAgainTone } from "@/lib/sound";
+import {
+  SavedTopicSession,
+  loadTopicSession,
+  saveTopicSession,
+  setLastVisitedTopic,
+} from "@/lib/lesson-resume";
 import { DragDropGame } from "./DragDropGame";
 import { FillBlankGame } from "./FillBlankGame";
 import { OutputPredictorGame } from "./OutputPredictorGame";
@@ -43,7 +49,7 @@ export function LessonRunner({
   initialLevelNumber = 1,
   nextTopic,
 }: LessonRunnerProps) {
-  const { isGuest, soundEnabled, recordTopicCheckpoint, refreshProgress } =
+  const { isGuest, isLoading, soundEnabled, recordTopicCheckpoint, refreshProgress } =
     useProgress();
 
   const startIndex = Math.max(
@@ -53,6 +59,8 @@ export function LessonRunner({
   const [levelIdx, setLevelIdx] = useState(startIndex);
   const [passedLevels, setPassedLevels] = useState<Set<number>>(() => new Set());
   const [hintsRevealed, setHintsRevealed] = useState(0);
+  const [savedSession, setSavedSession] = useState<SavedTopicSession | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [solutionInject, setSolutionInject] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -63,6 +71,35 @@ export function LessonRunner({
   } | null>(null);
   const [topicCompletedBanner, setTopicCompletedBanner] = useState(false);
   const [lastSubmittedCode, setLastSubmittedCode] = useState<string>("");
+
+  useEffect(() => {
+    setLastVisitedTopic(topicSlug);
+    const local = loadTopicSession(topicSlug);
+    setSavedSession(local);
+    if (local) {
+      const restoredIdx = Math.max(
+        0,
+        Math.min(levels.length - 1, (local.activeLevelNumber ?? 1) - 1)
+      );
+      setLevelIdx(restoredIdx);
+      setPassedLevels(new Set(local.passedLevels ?? []));
+      const restoredLevelNum = levels[restoredIdx]?.levelNumber ?? 1;
+      setHintsRevealed(local.hintsByLevel?.[restoredLevelNum] ?? 0);
+      if ((local.passedLevels?.length ?? 0) >= levels.length) {
+        setTopicCompletedBanner(true);
+      }
+      setHydrated(true);
+    } else if (!isLoading) {
+      setLevelIdx(startIndex);
+      setHydrated(true);
+    }
+  }, [topicSlug, levels, isLoading, startIndex]);
+
+  useEffect(() => {
+    if (hydrated || isLoading || savedSession) return;
+    setLevelIdx(startIndex);
+    setHydrated(true);
+  }, [hydrated, isLoading, savedSession, startIndex]);
 
   const activeLevel = levels[levelIdx];
   const isHintFreeTopic = topicSlug === "hello-world-print";
@@ -78,11 +115,19 @@ export function LessonRunner({
   }
 
   const goToLevel = (nextIdx: number) => {
-    setLevelIdx(nextIdx);
-    setHintsRevealed(0);
+    const clamped = Math.max(0, Math.min(levels.length - 1, nextIdx));
+    const targetLevelNum = levels[clamped]?.levelNumber ?? 1;
+    setLevelIdx(clamped);
+    setHintsRevealed(savedSession?.hintsByLevel?.[targetLevelNum] ?? 0);
     setShowSolution(false);
     setSolutionInject(null);
     setFeedback(null);
+
+    saveTopicSession(topicSlug, (prev) => {
+      const updated = { ...prev, activeLevelNumber: targetLevelNum };
+      setSavedSession(updated);
+      return updated;
+    });
   };
 
   const handleAttemptResult = async ({
@@ -108,6 +153,26 @@ export function LessonRunner({
     const nextPassed = new Set(passedLevels);
     if (passed) nextPassed.add(activeLevel.levelNumber);
     setPassedLevels(nextPassed);
+
+    saveTopicSession(topicSlug, (prev) => {
+      const updated: SavedTopicSession = {
+        ...prev,
+        activeLevelNumber: activeLevel.levelNumber,
+        passedLevels: Array.from(nextPassed),
+        hintsByLevel: {
+          ...prev.hintsByLevel,
+          [activeLevel.levelNumber]: hintsRevealed,
+        },
+        draftCodeByLevel:
+          activeLevel.gameType === "CODE_CHALLENGE" ||
+          activeLevel.gameType === "BUG_HUNTER" ||
+          activeLevel.gameType === "MINI_ADVENTURE"
+            ? { ...prev.draftCodeByLevel, [activeLevel.levelNumber]: submittedCode }
+            : prev.draftCodeByLevel,
+      };
+      setSavedSession(updated);
+      return updated;
+    });
 
     const allDone = nextPassed.size >= levels.length;
     if (allDone && passed) {
@@ -223,6 +288,20 @@ export function LessonRunner({
             <DragDropGame
               lines={activeLevel.config.lines ?? []}
               correctOrder={activeLevel.config.correctOrder ?? []}
+              initialOrder={savedSession?.draftOrderByLevel?.[activeLevel.levelNumber]}
+              onOrderChange={(order) =>
+                saveTopicSession(topicSlug, (prev) => {
+                  const updated = {
+                    ...prev,
+                    draftOrderByLevel: {
+                      ...prev.draftOrderByLevel,
+                      [activeLevel.levelNumber]: order,
+                    },
+                  };
+                  setSavedSession(updated);
+                  return updated;
+                })
+              }
               onSubmit={handleAttemptResult}
             />
           )}
@@ -242,6 +321,20 @@ export function LessonRunner({
               blanks={activeLevel.config.blanks ?? []}
               wordBank={activeLevel.config.wordBank}
               expectedOutput={activeLevel.config.expectedOutput}
+              initialAnswers={savedSession?.draftBlanksByLevel?.[activeLevel.levelNumber]}
+              onAnswersChange={(answers) =>
+                saveTopicSession(topicSlug, (prev) => {
+                  const updated = {
+                    ...prev,
+                    draftBlanksByLevel: {
+                      ...prev.draftBlanksByLevel,
+                      [activeLevel.levelNumber]: answers,
+                    },
+                  };
+                  setSavedSession(updated);
+                  return updated;
+                })
+              }
               onSubmit={handleAttemptResult}
             />
           )}
@@ -251,10 +344,24 @@ export function LessonRunner({
             activeLevel.gameType === "MINI_ADVENTURE") && (
             <CodeChallengeGame
               starterCode={activeLevel.starterCode ?? ""}
+              initialCode={savedSession?.draftCodeByLevel?.[activeLevel.levelNumber]}
               testCases={activeLevel.config.testCases ?? []}
               adventureTheme={activeLevel.config.adventureTheme}
               adventureGoal={activeLevel.config.adventureGoal}
               externalCodeOverride={solutionInject}
+              onCodeChange={(nextCode) =>
+                saveTopicSession(topicSlug, (prev) => {
+                  const updated = {
+                    ...prev,
+                    draftCodeByLevel: {
+                      ...prev.draftCodeByLevel,
+                      [activeLevel.levelNumber]: nextCode,
+                    },
+                  };
+                  setSavedSession(updated);
+                  return updated;
+                })
+              }
               onSubmit={handleAttemptResult}
             />
           )}
@@ -305,9 +412,24 @@ export function LessonRunner({
             <button
               type="button"
               disabled={hintsRevealed >= activeLevel.hints.length}
-              onClick={() =>
-                setHintsRevealed((h) => Math.min(activeLevel.hints.length, h + 1))
-              }
+              onClick={() => {
+                const nextHints = Math.min(
+                  activeLevel.hints.length,
+                  hintsRevealed + 1
+                );
+                setHintsRevealed(nextHints);
+                saveTopicSession(topicSlug, (prev) => {
+                  const updated = {
+                    ...prev,
+                    hintsByLevel: {
+                      ...prev.hintsByLevel,
+                      [activeLevel.levelNumber]: nextHints,
+                    },
+                  };
+                  setSavedSession(updated);
+                  return updated;
+                });
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
             >
               <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />

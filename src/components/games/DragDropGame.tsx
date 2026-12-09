@@ -12,20 +12,52 @@ interface LineItem {
 interface DragDropGameProps {
   lines: string[];
   correctOrder: number[];
+  initialOrder?: number[];
+  onOrderChange?: (order: number[]) => void;
   onSubmit: (result: { passed: boolean; submittedCode: string; feedback: string }) => void;
 }
 
-export function DragDropGame({ lines, correctOrder, onSubmit }: DragDropGameProps) {
+export function DragDropGame({
+  lines,
+  correctOrder,
+  initialOrder,
+  onOrderChange,
+  onSubmit,
+}: DragDropGameProps) {
+  const buildFromOrder = (order?: number[]): LineItem[] => {
+    if (order && order.length === lines.length) {
+      return order.map((originalIndex) => ({
+        originalIndex,
+        text: lines[originalIndex] ?? "",
+      }));
+    }
+    return lines.map((text, originalIndex) => ({ originalIndex, text }));
+  };
+
   const buildInitial = (): LineItem[] =>
     lines.map((text, originalIndex) => ({ originalIndex, text }));
 
-  const [items, setItems] = useState<LineItem[]>(buildInitial);
+  const [items, setItems] = useState<LineItem[]>(() =>
+    buildFromOrder(initialOrder)
+  );
 
   useEffect(() => {
-    setItems(
-      lines.map((text, originalIndex) => ({ originalIndex, text }))
-    );
-  }, [lines]);
+    if (initialOrder && initialOrder.length === lines.length) {
+      setItems(
+        initialOrder.map((originalIndex) => ({
+          originalIndex,
+          text: lines[originalIndex] ?? "",
+        }))
+      );
+    } else {
+      setItems(lines.map((text, originalIndex) => ({ originalIndex, text })));
+    }
+  }, [lines, initialOrder]);
+
+  const updateItems = (next: LineItem[]) => {
+    setItems(next);
+    onOrderChange?.(next.map((i) => i.originalIndex));
+  };
 
   const moveItem = (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -33,7 +65,7 @@ export function DragDropGame({ lines, correctOrder, onSubmit }: DragDropGameProp
     const copy = [...items];
     const [removed] = copy.splice(index, 1);
     copy.splice(target, 0, removed);
-    setItems(copy);
+    updateItems(copy);
   };
 
   const handleCheck = () => {
@@ -61,7 +93,7 @@ export function DragDropGame({ lines, correctOrder, onSubmit }: DragDropGameProp
       <Reorder.Group
         axis="y"
         values={items}
-        onReorder={setItems}
+        onReorder={updateItems}
         className="space-y-2"
       >
         {items.map((item, idx) => (
@@ -113,7 +145,7 @@ export function DragDropGame({ lines, correctOrder, onSubmit }: DragDropGameProp
         </button>
         <button
           type="button"
-          onClick={() => setItems(buildInitial())}
+          onClick={() => updateItems(buildInitial())}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />

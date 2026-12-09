@@ -9,6 +9,8 @@ interface FillBlankGameProps {
   blanks: string[];
   wordBank?: string[];
   expectedOutput?: string;
+  initialAnswers?: string[];
+  onAnswersChange?: (answers: string[]) => void;
   onSubmit: (result: {
     passed: boolean;
     submittedCode: string;
@@ -22,18 +24,26 @@ export function FillBlankGame({
   blanks,
   wordBank = [],
   expectedOutput,
+  initialAnswers,
+  onAnswersChange,
   onSubmit,
 }: FillBlankGameProps) {
   const parts = starterCode.split("___");
   const blankCount = Math.max(1, parts.length - 1);
   const [answers, setAnswers] = useState<string[]>(() =>
-    Array.from({ length: blankCount }, () => "")
+    initialAnswers && initialAnswers.length === blankCount
+      ? initialAnswers
+      : Array.from({ length: blankCount }, () => "")
   );
   const [running, setRunning] = useState(false);
 
   useEffect(() => {
-    setAnswers(Array.from({ length: blankCount }, () => ""));
-  }, [starterCode, blankCount]);
+    setAnswers(
+      initialAnswers && initialAnswers.length === blankCount
+        ? initialAnswers
+        : Array.from({ length: blankCount }, () => "")
+    );
+  }, [starterCode, blankCount, initialAnswers]);
 
   const assembleCode = () => {
     let result = "";
@@ -52,6 +62,7 @@ export function FillBlankGame({
     const next = [...answers];
     next[targetIdx] = chip;
     setAnswers(next);
+    onAnswersChange?.(next);
   };
 
   const handleCheck = async () => {
@@ -110,6 +121,7 @@ export function FillBlankGame({
                     const next = [...answers];
                     next[idx] = e.target.value;
                     setAnswers(next);
+                    onAnswersChange?.(next);
                   }}
                   aria-label={`Blank ${idx + 1}`}
                   placeholder="___"

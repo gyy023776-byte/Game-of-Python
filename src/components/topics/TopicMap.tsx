@@ -16,6 +16,7 @@ import {
 import { CURRICULUM_TOPICS, TopicStatusValue, WORLDS } from "@/lib/curriculum";
 import { useProgress } from "@/components/providers/ProgressProvider";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
+import { getLastVisitedTopic } from "@/lib/lesson-resume";
 
 const STATUS_META: Record<
   TopicStatusValue,
@@ -99,6 +100,13 @@ export function TopicMap() {
   );
 
   const resumeTopic = useMemo(() => {
+    const lastSlug = getLastVisitedTopic();
+    if (lastSlug) {
+      const last = topicProgress.find(
+        (t) => t.slug === lastSlug && t.status !== "LOCKED"
+      );
+      if (last) return last;
+    }
     const inProgress = topicProgress.find((t) => t.status === "IN_PROGRESS");
     if (inProgress) return inProgress;
     const unlocked = topicProgress.find((t) => t.status === "UNLOCKED");

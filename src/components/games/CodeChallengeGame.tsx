@@ -19,10 +19,12 @@ import { TestCaseSpec } from "@/lib/sample-lessons";
 
 interface CodeChallengeGameProps {
   starterCode: string;
+  initialCode?: string;
   testCases: TestCaseSpec[];
   adventureTheme?: "robot-treasure" | "shop-cart" | "pet-builder";
   adventureGoal?: string;
   externalCodeOverride?: string | null;
+  onCodeChange?: (code: string) => void;
   onSubmit: (result: {
     passed: boolean;
     submittedCode: string;
@@ -33,13 +35,15 @@ interface CodeChallengeGameProps {
 
 export function CodeChallengeGame({
   starterCode,
+  initialCode,
   testCases,
   adventureTheme,
   adventureGoal,
   externalCodeOverride,
+  onCodeChange,
   onSubmit,
 }: CodeChallengeGameProps) {
-  const [code, setCode] = useState(starterCode);
+  const [code, setCode] = useState(initialCode ?? starterCode);
   const [running, setRunning] = useState(false);
   const [initializing, setInitializing] = useState(false);
   const [stdout, setStdout] = useState<string>("");
@@ -49,11 +53,11 @@ export function CodeChallengeGame({
   const [testResults, setTestResults] = useState<TestCaseResult[]>([]);
 
   useEffect(() => {
-    setCode(starterCode);
+    setCode(initialCode ?? starterCode);
     setStdout("");
     setFriendlyError(null);
     setTestResults([]);
-  }, [starterCode]);
+  }, [starterCode, initialCode]);
 
   useEffect(() => {
     if (externalCodeOverride) {
@@ -220,9 +224,13 @@ export function CodeChallengeGame({
 
       <CodeEditor
         value={code}
-        onChange={setCode}
+        onChange={(next) => {
+          setCode(next);
+          onCodeChange?.(next);
+        }}
         onReset={() => {
           setCode(starterCode);
+          onCodeChange?.(starterCode);
           setStdout("");
           setFriendlyError(null);
           setTestResults([]);

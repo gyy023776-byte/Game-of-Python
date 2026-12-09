@@ -70,7 +70,18 @@ export default function TopicDetailPage() {
   );
 
   useEffect(() => {
-    setShowVideoStage(Boolean(topicDef?.isDifficult));
+    if (!topicDef?.isDifficult) {
+      setShowVideoStage(false);
+      return;
+    }
+    try {
+      const dismissed = JSON.parse(
+        window.localStorage.getItem("gop_video_dismissed_v1") ?? "[]"
+      ) as string[];
+      setShowVideoStage(!dismissed.includes(slug));
+    } catch {
+      setShowVideoStage(true);
+    }
   }, [slug, topicDef?.isDifficult]);
 
   useEffect(() => {
@@ -201,7 +212,22 @@ export default function TopicDetailPage() {
                   ? videoData.script
                   : fallbackScript?.sections ?? []
               }
-              onContinueToGame={() => setShowVideoStage(false)}
+              onContinueToGame={() => {
+                setShowVideoStage(false);
+                try {
+                  const prev = JSON.parse(
+                    window.localStorage.getItem("gop_video_dismissed_v1") ?? "[]"
+                  ) as string[];
+                  if (!prev.includes(slug)) {
+                    window.localStorage.setItem(
+                      "gop_video_dismissed_v1",
+                      JSON.stringify([...prev, slug])
+                    );
+                  }
+                } catch {
+                  // Ignore
+                }
+              }}
             />
           </div>
         ) : (

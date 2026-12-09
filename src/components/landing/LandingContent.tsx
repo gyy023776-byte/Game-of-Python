@@ -15,6 +15,7 @@ import {
 import { useProgress } from "@/components/providers/ProgressProvider";
 import { getDictionary } from "@/lib/i18n";
 import { WORLDS, CURRICULUM_TOPICS } from "@/lib/curriculum";
+import { getLastVisitedTopic } from "@/lib/lesson-resume";
 import { HeroGamePreview } from "./HeroGamePreview";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 
@@ -41,7 +42,8 @@ export function LandingContent() {
     if (!onboardingCompleted) {
       setOnboardingOpen(true);
     } else {
-      router.push("/topics");
+      const lastSlug = getLastVisitedTopic();
+      router.push(lastSlug ? `/topics/${lastSlug}` : "/topics");
     }
   };
 
