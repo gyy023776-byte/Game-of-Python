@@ -5,7 +5,7 @@
   "description": "Game of Python - Interactive beginner Python learning platform with mini-games, progress tracking, and AI explainer videos.",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
     "format": "prettier --write .",
