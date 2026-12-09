@@ -70,7 +70,7 @@ game-of-python/
 
 ### Prerequisites
 - **Node.js** 20+ and **npm** (or pnpm)
-- **PostgreSQL** database (local PostgreSQL, [Neon](https://neon.tech), or [Supabase](https://supabase.com))
+- **MySQL 8+** database (local MySQL / XAMPP / [Aiven](https://aiven.io) / [TiDB Cloud](https://tidbcloud.com) / [Railway](https://railway.app))
 
 ### 1. Install Dependencies
 ```bash
@@ -146,7 +146,7 @@ For production hosting on Vercel + Neon/Supabase, see [DEPLOYMENT.md](./DEPLOYME
 - **Phase 5 (Complete)**: `<MotionConfig reducedMotion="user">`, security headers, `/api/health`, route loading skeletons, custom 404/error boundaries, Playwright E2E suite (`e2e/core-flow.spec.ts`), and [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ### Accessing `/admin`
-Promote an existing user to `ADMIN` or `EDITOR` in PostgreSQL:
+Promote an existing user to `ADMIN` or `EDITOR` in MySQL:
 ```sql
-UPDATE "User" SET role = 'ADMIN' WHERE email = 'you@example.com';
+UPDATE User SET role = 'ADMIN' WHERE email = 'you@example.com';
 ```

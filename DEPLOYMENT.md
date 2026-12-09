@@ -1,21 +1,15 @@
-+# Deployment Guide — Vercel + Neon / Supabase
++# Deployment Guide — Vercel + MySQL (Aiven / TiDB / Railway)
 
-This guide walks through deploying **Game of Python** to production with **Vercel** (Next.js frontend & API routes) and **Neon** or **Supabase** (PostgreSQL).
+This guide walks through deploying **Game of Python** to production with **Vercel** (Next.js frontend & API routes) and **MySQL 8+** (Aiven, TiDB Cloud, or Railway).
 
 ---
 
-## 1. Provision PostgreSQL (Neon or Supabase)
+## 1. Provision MySQL 8+
 
-### Option A: Neon
-1. Create a new project in [Neon](https://neon.tech).
-2. Copy the **Pooled connection string** (or direct connection string for migrations) from the Neon dashboard:
-   ```text
-   postgresql://USER:PASSWORD@ep-xxx.region.aws.neon.tech/neondb?sslmode=require
-   ```
-
-### Option B: Supabase
-1. Create a project in [Supabase](https://supabase.com).
-2. Under **Settings → Database**, copy the URI connection string (`?sslmode=require`).
+Create a free MySQL database on [Aiven](https://aiven.io), [TiDB Cloud](https://tidbcloud.com), or [Railway](https://railway.app), and copy the MySQL connection string:
+```text
+mysql://USER:PASSWORD@HOST:PORT/game_of_python?sslaccept=strict
+```
 
 ---
 
@@ -25,7 +19,7 @@ In your Vercel Project → **Settings → Environment Variables**, configure:
 
 | Variable | Required | Description |
 | :--- | :---: | :--- |
-| `DATABASE_URL` | Yes | PostgreSQL connection string (`?sslmode=require`) |
+| `DATABASE_URL` | Yes | MySQL connection string (`mysql://...`) |
 | `NEXTAUTH_URL` | Yes | Your production URL (e.g. `https://gameofpython.vercel.app`) |
 | `NEXTAUTH_SECRET` | Yes | Strong random 32+ byte secret (`openssl rand -base64 32`) |
 | `GOOGLE_CLIENT_ID` | Optional | Google OAuth Client ID |
@@ -76,9 +70,9 @@ npx tsx prisma/seed.ts
 ## 5. Create Your First Admin User
 
 1. Sign up normally on `/auth/signin`.
-2. Promote your account in the Neon/Supabase SQL Editor:
+2. Promote your account in your MySQL client (MySQL Workbench, CLI, or `npm run db:studio`):
    ```sql
-   UPDATE "User" SET role = 'ADMIN' WHERE email = 'you@example.com';
+   UPDATE User SET role = 'ADMIN' WHERE email = 'you@example.com';
    ```
 3. Sign out and sign back in so your JWT refreshes with `role: "ADMIN"`, then open `/admin`.
 

@@ -83,5 +83,17 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
+  events: {
+    async signIn({ user }) {
+      if (user.id) {
+        await prisma.user
+          .update({
+            where: { id: user.id },
+            data: { lastActiveAt: new Date() },
+          })
+          .catch(() => {});
+      }
+    },
+  },
   secret: process.env.NEXTAUTH_SECRET,
 };

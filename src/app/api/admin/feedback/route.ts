@@ -55,11 +55,11 @@ export async function GET(request: Request) {
 
     if (q) {
       where.OR = [
-        { message: { contains: q, mode: "insensitive" } },
-        { internalNotes: { contains: q, mode: "insensitive" } },
-        { user: { email: { contains: q, mode: "insensitive" } } },
-        { user: { name: { contains: q, mode: "insensitive" } } },
-        { topic: { title: { contains: q, mode: "insensitive" } } },
+        { message: { contains: q } },
+        { internalNotes: { contains: q } },
+        { user: { email: { contains: q } } },
+        { user: { name: { contains: q } } },
+        { topic: { title: { contains: q } } },
       ];
     }
 
